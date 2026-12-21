@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "og-images": "playwright install chromium-headless-shell && node generate-og-images.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1"
+  }
+}

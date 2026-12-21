@@ -1,0 +1,65 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install Dioxus CLI
+        run: cargo binstall dioxus-cli@0.7.10 --no-confirm --locked
+
+      # Pre-render every route to static HTML (static site generation) so each page
+      # ships its own <title> and Open Graph tags; link-preview bots don't run JS.
+      #
+      # Two passes work around a race in dx 0.7: with --ssg, the pre-render server
+      # reads public/index.html as its template before the client build has written
+      # it, and falls back to a template without the app's <script>. The first pass
+      # writes a clean index.html; the second pre-renders using it. Start from an
+      # empty output dir so a cached, already-rendered index.html can't leak in.
+      - name: Build
+        run: |
+          rm -rf target/dx
+          dx build --web --release
+          dx build --web --release --ssg
+
+      # dx copies public/ into the output but re-encodes every image on the way,
+      # making the pre-optimized files several times bigger. Put the originals back.
+      - name: Restore optimized images
+        run: cp -R public/. target/dx/website/release/web/public/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/dx/website/release/web/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

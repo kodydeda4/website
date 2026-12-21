@@ -1,0 +1,15 @@
+[application]
+
+[web.app]
+
+title = "website"
+
+[web.resource]
+
+style = []
+
+script = []
+
+[web.resource.dev]
+
+script = []
